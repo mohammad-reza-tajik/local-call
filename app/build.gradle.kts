@@ -2,6 +2,9 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// CI passes the run number, so every build gets a higher versionCode and can be installed over the last one.
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+
 android {
     namespace = "com.localcall"
     compileSdk = 36
@@ -10,8 +13,21 @@ android {
         applicationId = "com.localcall"
         minSdk = 14 // Android 4.0
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 100 + runNumber
+        versionName = "2.0.$runNumber"
+    }
+
+    signingConfigs {
+        // Only defined when CI restored the keystore from GitHub secrets.
+        val keystorePath = System.getenv("KEYSTORE_PATH")
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -23,9 +39,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Signed with the auto-generated debug key so the CI APK is installable as-is.
-            // Swap for a real keystore before publishing anywhere.
-            signingConfig = signingConfigs.getByName("debug")
+            // Your own key when the secrets exist (updates install over old versions);
+            // otherwise the debug key, so the build never fails.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
