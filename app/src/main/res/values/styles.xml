@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 4.0-4.4: Holo dark. -->
+    <style name="Theme.LocalCall" parent="android:Theme.Holo.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+</resources>

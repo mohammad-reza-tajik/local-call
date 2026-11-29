@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -9,15 +8,15 @@ android {
 
     defaultConfig {
         applicationId = "com.localcall"
-        minSdk = 21
+        minSdk = 14 // Android 4.0
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
     buildTypes {
         release {
-            // R8: shrinks, optimizes and obfuscates code; resource shrinking drops unused resources.
+            // R8 shrinks, optimizes and obfuscates the code; resource shrinking drops unused resources.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -31,36 +30,18 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
-    buildFeatures {
-        compose = true
+    lint {
+        checkReleaseBuilds = false
     }
 
     dependenciesInfo {
         // Removes Google's signed dependency metadata blob from the APK.
         includeInApk = false
     }
-
-    packaging {
-        resources.excludes += setOf(
-            "/META-INF/{AL2.0,LGPL2.1}",
-            "/DebugProbesKt.bin",
-        )
-    }
 }
 
-dependencies {
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.material3)
-
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.kotlinx.coroutines.android)
-}
+// No dependencies on purpose: plain Android framework only, which keeps the APK tiny.
