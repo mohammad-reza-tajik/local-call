@@ -2,17 +2,24 @@ package com.localcall.ui;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+import android.app.Dialog;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.InputFilter;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ListView;
@@ -268,24 +275,62 @@ public final class MainActivity extends Activity implements CallEngine.Listener 
 
     // endregion
 
+    /** Themed card with a live avatar preview; Save is disabled while the name is empty. */
     private void showRenameDialog() {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setFilters(new InputFilter[] {new InputFilter.LengthFilter(24)});
-        input.setText(identityRepository.get().name);
-        input.setSelectAllOnFocus(true);
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_rename);
+        Window window = dialog.getWindow();
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.peers_rename_title)
-                .setView(input)
-                .setPositiveButton(R.string.action_save, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        identityRepository.rename(input.getText().toString());
-                        refreshVisibleAs();
-                    }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        final AvatarView preview = (AvatarView) dialog.findViewById(R.id.rename_avatar);
+        final EditText input = (EditText) dialog.findViewById(R.id.rename_input);
+        final View save = dialog.findViewById(R.id.rename_save);
+
+        String current = identityRepository.get().name;
+        input.setText(current);
+        input.selectAll();
+        preview.setName(current);
+
+        input.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                String name = s.toString().trim();
+                preview.setName(name);
+                save.setEnabled(!name.isEmpty());
+                save.setAlpha(name.isEmpty() ? 0.4f : 1f);
+            }
+        });
+
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                identityRepository.rename(input.getText().toString());
+                refreshVisibleAs();
+                dialog.dismiss();
+            }
+        });
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_DONE && save.isEnabled()) save.performClick();
+                return true;
+            }
+        });
+        dialog.findViewById(R.id.rename_cancel).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        dialog.show();
     }
 }

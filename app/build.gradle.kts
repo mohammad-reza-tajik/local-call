@@ -18,15 +18,14 @@ android {
     }
 
     signingConfigs {
-        // Only defined when CI restored the keystore from GitHub secrets.
-        val keystorePath = System.getenv("KEYSTORE_PATH")
-        if (keystorePath != null) {
-            create("release") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
+        // Hobby-project setup: the keystore lives in the repo, so every CI build is signed with the
+        // same key and installs over the previous one. Anyone who can read the repo can sign as you,
+        // so for anything public move this to GitHub secrets.
+        create("release") {
+            storeFile = file("release.jks")
+            storePassword = "zRa9i7gcbSR6PRcwCKBjHkcH"
+            keyAlias = "localcall"
+            keyPassword = "zRa9i7gcbSR6PRcwCKBjHkcH"
         }
     }
 
@@ -39,9 +38,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Your own key when the secrets exist (updates install over old versions);
-            // otherwise the debug key, so the build never fails.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

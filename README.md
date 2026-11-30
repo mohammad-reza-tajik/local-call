@@ -33,7 +33,7 @@ Audio is 16 kHz mono 16-bit PCM in 20 ms frames (about 256 kbit/s, uncompressed)
 - Calls are unencrypted and unauthenticated, so use it on networks you trust.
 - Some routers enable "client isolation" (AP isolation), which blocks phone-to-phone traffic. Discovery will find nothing there.
 - Release builds use R8 (shrinking, optimization, obfuscation) and resource shrinking.
-- Every push to main publishes a GitHub release (`v2.0.<run number>`) with the APK. Add the four signing secrets (see below) so each release is signed with the same key and installs over the previous one.
+- Every push to main publishes a GitHub release (`v2.0.<run number>`) with the APK.
 
 ## Build
 
@@ -41,19 +41,10 @@ Push to `main` or `master`, or run the workflow manually, and download the `loca
 
 Locally: `gradle assembleRelease` (latest Gradle, JDK 17).
 
-## Signing secrets (one time)
+## Signing
 
-Settings → Secrets and variables → Actions → New repository secret:
-
-| Secret | Value |
-|---|---|
-| `KEYSTORE_BASE64` | the keystore file, base64-encoded (single line) |
-| `KEYSTORE_PASSWORD` | keystore password |
-| `KEY_ALIAS` | key alias |
-| `KEY_PASSWORD` | key password |
-
-Without them the build still works but signs with a throwaway debug key, so updates will not install
-over older builds. Back up the keystore: if you lose it you can never update installed copies.
-
-Make your own with: `keytool -genkeypair -v -keystore release.jks -alias localcall -keyalg RSA -keysize 2048 -validity 10000`
-then `base64 -w0 release.jks`.
+`app/release.jks` is the signing key and it is committed on purpose, so every build is signed the same
+way and installs over the previous one. Keep a backup of it: if it changes, installed copies can no
+longer be updated and must be uninstalled first. Because the key and its password are in the repo,
+anyone who can read the repo could sign an APK as you; for a public project, move the key to GitHub
+secrets instead.

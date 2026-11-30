@@ -8,6 +8,8 @@
     <string name="peers_searching_body">Connect both phones to the same Wi-Fi, or to one phone\'s hotspot. No internet needed.</string>
     <string name="peers_call">Call</string>
     <string name="peers_rename_title">Your display name</string>
+    <string name="rename_subtitle">This is how other phones on the network see you</string>
+    <string name="rename_hint">Name</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
 
