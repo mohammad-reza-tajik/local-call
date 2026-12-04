@@ -1,7 +1,7 @@
-package com.localcall.call;
+package com.localcall.call
 
 /** One-off events the UI shows briefly. */
-public enum Notice {
+enum class Notice {
     REJECTED,
     NO_ANSWER,
     MISSED,
@@ -9,5 +9,5 @@ public enum Notice {
     CONNECTION_LOST,
     MIC_ERROR,
     NO_PERMISSION,
-    NETWORK_ERROR
+    NETWORK_ERROR,
 }

@@ -34,6 +34,14 @@ jobs:
       - name: List APK files
         run: find . -name "*.apk" -print
 
+      # Guard: fail loudly if the app's code did not make it into the APK.
+      - name: Check the APK contains the app code
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          unzip -p "$APK" 'classes*.dex' | grep -aq "com/localcall/LocalCallApp" \
+            || { echo "App classes are missing from the APK"; exit 1; }
+          ls -l "$APK"
+
       - uses: actions/upload-artifact@v7
         with:
           name: local-call-apk

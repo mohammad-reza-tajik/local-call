@@ -57,4 +57,6 @@ android {
     }
 }
 
-// No dependencies on purpose: plain Android framework only, which keeps the APK tiny.
+// Kotlin is built into AGP 9, so no Kotlin plugin is applied.
+// Only the Kotlin standard library comes along (added automatically, and shrunk by R8).
+// No Compose, no AndroidX: plain Android framework views, which keeps the APK tiny.
