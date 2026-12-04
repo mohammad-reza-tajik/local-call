@@ -8,5 +8,6 @@
 
     <include layout="@layout/screen_peers" />
     <include layout="@layout/screen_call" />
+    <include layout="@layout/screen_chat" />
 
 </FrameLayout>

@@ -23,6 +23,34 @@
     <string name="call_accept">Accept</string>
     <string name="call_decline">Decline</string>
 
+    <string name="call_chat">Chat</string>
+
+    <!-- Chat -->
+    <string name="chat_back">Back to call</string>
+    <string name="chat_attach">Send a file</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_hint">Message</string>
+    <string name="chat_empty_title">No messages yet</string>
+    <string name="chat_empty_body">Messages and files are shared only with this caller, and only during this call.</string>
+    <string name="chat_unavailable">Can\'t reach the other phone\'s chat. It may be running an older version of Local Call.</string>
+    <string name="chat_sending">Sending…</string>
+    <string name="chat_delivered">Delivered</string>
+    <string name="chat_not_sent">Not sent</string>
+    <string name="chat_file_waiting">Waiting · %1$s</string>
+    <string name="chat_file_progress">%1$s of %2$s · %3$d%%</string>
+    <string name="chat_file_sent">Sent · %1$s</string>
+    <string name="chat_file_received">%1$s</string>
+    <string name="chat_file_failed">Failed · %1$s</string>
+    <string name="chat_file_cancelled">Cancelled · %1$s</string>
+    <string name="chat_action_open">Open</string>
+    <string name="chat_action_save">Save as…</string>
+    <string name="chat_action_cancel">Cancel</string>
+    <string name="chat_no_app">No app can open this file</string>
+    <string name="chat_pick_failed">No file picker is available</string>
+    <string name="chat_saved">Saved</string>
+    <string name="chat_save_failed">Could not save the file</string>
+    <string name="chat_file_missing">This file is no longer available</string>
+
     <!-- Notices -->
     <string name="notice_rejected">Call declined</string>
     <string name="notice_no_answer">No answer</string>
