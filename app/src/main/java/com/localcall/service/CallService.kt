@@ -23,11 +23,13 @@ class CallService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
+        val call = intent?.getBooleanExtra(EXTRA_CALL, true) != false
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                val type = if (call) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                startForeground(NOTIFICATION_ID, buildNotification(call), type)
             } else {
-                startForeground(NOTIFICATION_ID, buildNotification())
+                startForeground(NOTIFICATION_ID, buildNotification(call))
             }
         } catch (notAllowed: RuntimeException) {
             stopSelf()
@@ -36,15 +38,15 @@ class CallService : Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildNotification(): Notification {
+    private fun buildNotification(call: Boolean): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             Notification.Builder(this)
         }
         builder.setSmallIcon(R.drawable.ic_call)
-            .setContentTitle(getString(R.string.service_notification_title))
-            .setContentText(getString(R.string.service_notification_text))
+            .setContentTitle(getString(if (call) R.string.service_notification_title else R.string.transfer_title))
+            .setContentText(getString(if (call) R.string.service_notification_text else R.string.transfer_text))
             .setContentIntent(openAppIntent())
             .setOngoing(true)
         if (Build.VERSION.SDK_INT >= 21) builder.setCategory(Notification.CATEGORY_CALL)
@@ -70,13 +72,14 @@ class CallService : Service() {
     }
 
     companion object {
+        private const val EXTRA_CALL = "call"
         private const val CHANNEL_ID = "call"
         private const val NOTIFICATION_ID = 1
 
-        fun start(context: Context) {
-            val intent = Intent(context, CallService::class.java)
+        fun start(context: Context, call: Boolean) {
+            val intent = Intent(context, CallService::class.java).putExtra(EXTRA_CALL, call)
             try {
-                if (Build.VERSION.SDK_INT >= 26) {
+                if (call && Build.VERSION.SDK_INT >= 26) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)

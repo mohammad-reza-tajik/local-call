@@ -1,13 +1,18 @@
 package com.localcall.files
 
 import android.content.Context
+import android.os.Environment
 import java.io.File
 
-/**
- * Where received files live: the app's private storage, which needs no permission on any Android
- * version. Other apps reach them through [FileShareProvider].
- */
+/** Where received files are saved. */
 object ReceivedFiles {
 
-    fun dir(context: Context): File = File(context.applicationContext.filesDir, "received")
+    /** Download/LocalCall, or private storage if the storage permission was refused. */
+    @Suppress("DEPRECATION")
+    fun dir(context: Context): File {
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val shared = File(downloads, "LocalCall")
+        if ((shared.isDirectory || shared.mkdirs()) && shared.canWrite()) return shared
+        return File(context.applicationContext.filesDir, "received")
+    }
 }

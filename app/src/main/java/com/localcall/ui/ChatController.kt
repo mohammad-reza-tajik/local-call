@@ -33,6 +33,8 @@ internal class ChatController(
     private val engine: CallEngine,
     onBack: View.OnClickListener,
     onMute: View.OnClickListener,
+    onCall: View.OnClickListener,
+    onVideo: View.OnClickListener,
 ) : ChatAdapter.Actions {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -47,6 +49,8 @@ internal class ChatController(
     private val input: EditText = activity.findViewById(R.id.chat_input)
     private val send: View = activity.findViewById(R.id.chat_send)
     private val mute: ImageButton = activity.findViewById(R.id.chat_mute)
+    private val callButton: View = activity.findViewById(R.id.chat_call)
+    private val videoButton: View = activity.findViewById(R.id.chat_video)
     private val adapter = ChatAdapter(activity, this)
 
     /** The received file the user is saving; remembered while the system "save as" screen is open. */
@@ -69,6 +73,8 @@ internal class ChatController(
         activity.findViewById<View>(R.id.chat_attach).setOnClickListener { pickFiles() }
         activity.findViewById<View>(R.id.chat_back).setOnClickListener(onBack)
         mute.setOnClickListener(onMute)
+        callButton.setOnClickListener(onCall)
+        videoButton.setOnClickListener(onVideo)
         renderSend()
         renderEmpty()
     }
@@ -79,6 +85,12 @@ internal class ChatController(
 
     fun setVisible(visible: Boolean) {
         root.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    fun setInCall(inCall: Boolean) {
+        mute.visibility = if (inCall) View.VISIBLE else View.GONE
+        callButton.visibility = if (inCall) View.GONE else View.VISIBLE
+        videoButton.visibility = callButton.visibility
     }
 
     fun setPeer(name: String) {

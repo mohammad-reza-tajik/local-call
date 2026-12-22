@@ -3,7 +3,7 @@ package com.localcall.network
 /** Tiny text protocol for discovery and call signaling: `LC1|TYPE|senderId|senderName`. */
 class ControlMessage(val type: Type, val senderId: String, val senderName: String) {
 
-    enum class Type { HELLO, CALL, ACCEPT, REJECT, BYE }
+    enum class Type { HELLO, CALL, ACCEPT, REJECT, BYE, CHAT, VCALL }
 
     fun encode(): ByteArray {
         val safeName = senderName.replace(SEP, ' ')

@@ -26,12 +26,12 @@
     <string name="call_chat">Chat</string>
 
     <!-- Chat -->
-    <string name="chat_back">Back to call</string>
+    <string name="chat_back">Back</string>
     <string name="chat_attach">Send a file</string>
     <string name="chat_send">Send</string>
     <string name="chat_hint">Message</string>
     <string name="chat_empty_title">No messages yet</string>
-    <string name="chat_empty_body">Messages and files are shared only with this caller, and only during this call.</string>
+    <string name="chat_empty_body">Send messages and files. Received files are saved in Download/LocalCall.</string>
     <string name="chat_unavailable">Can\'t reach the other phone\'s chat. It may be running an older version of Local Call.</string>
     <string name="chat_sending">Sending…</string>
     <string name="chat_delivered">Delivered</string>
@@ -65,4 +65,15 @@
     <string name="service_channel_name">Ongoing call</string>
     <string name="service_notification_title">Local Call in progress</string>
     <string name="service_notification_text">Tap to return to your call</string>
+    <string name="chat_call">Audio call</string>
+    <string name="notice_transfer_busy">Wait for the current transfer to finish</string>
+    <string name="transfer_title">Transferring files</string>
+    <string name="transfer_text">Tap to see progress</string>
+    <string name="chat_video">Video call</string>
+    <string name="call_incoming_video">Incoming video call</string>
+    <string name="call_calling_video">Video calling…</string>
+    <string name="camera_flip">Switch camera</string>
+    <string name="camera_denied">Camera permission is needed for video calls</string>
+    <string name="camera_failed">Could not start the camera</string>
+    <string name="chat_open">Chat</string>
 </resources>

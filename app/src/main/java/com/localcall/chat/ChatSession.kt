@@ -36,6 +36,7 @@ class ChatSession(
     private val tempDir: File,
     private val port: Int,
     private val listener: Listener,
+    history: List<ChatMessage> = emptyList(),
 ) {
 
     interface Listener {
@@ -62,7 +63,12 @@ class ChatSession(
     private var connecting: Socket? = null
     private var link = ChatLink.CONNECTING
     private var closed = false
-    private var nextKey = 1L
+    // Time based, so a reopened chat never reuses an id the other phone has already seen.
+    private var nextKey = System.currentTimeMillis()
+
+    init {
+        for (old in history) messages[old.key] = old
+    }
 
     // region Public API (any thread)
 
@@ -829,9 +835,9 @@ class ChatSession(
 
     companion object {
         const val MAX_TEXT_CHARS = 2000
-        const val MAX_FILE_BYTES = 2L * 1024 * 1024 * 1024
+        const val MAX_FILE_BYTES = 64L * 1024 * 1024 * 1024
 
-        private const val MAGIC = "LCCHAT1"
+        private const val MAGIC = "LCCHAT2"
 
         // Frame types. After the type byte, every frame carries the sender's message id.
         private const val T_TEXT = 1 // id, utf text
@@ -842,8 +848,8 @@ class ChatSession(
         private const val T_FILE_CANCEL = 6 // id: the sender gave up on its own file
         private const val T_FILE_REJECT = 7 // id: the receiver refuses or aborts the sender's file
 
-        private const val CHUNK_BYTES = 16 * 1024
-        private const val MAX_CHUNK_BYTES = 64 * 1024
+        private const val CHUNK_BYTES = 256 * 1024
+        private const val MAX_CHUNK_BYTES = 256 * 1024
         private const val BUFFER_BYTES = 32 * 1024
         private const val FREE_SPACE_MARGIN = 20L * 1024 * 1024
         private const val CONNECT_TIMEOUT_MS = 3_000

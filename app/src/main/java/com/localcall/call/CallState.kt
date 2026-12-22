@@ -7,6 +7,7 @@ class CallState private constructor(
     val peer: Peer?,
     /** [android.os.SystemClock.elapsedRealtime] when talking began; only meaningful when ACTIVE. */
     val startedAt: Long,
+    val video: Boolean,
 ) {
 
     enum class Kind { IDLE, OUTGOING, INCOMING, ACTIVE }
@@ -17,11 +18,12 @@ class CallState private constructor(
     fun involves(other: Peer): Boolean = peer != null && peer.id == other.id
 
     companion object {
-        private val IDLE = CallState(Kind.IDLE, null, 0)
+        private val IDLE = CallState(Kind.IDLE, null, 0, false)
 
         fun idle(): CallState = IDLE
-        fun outgoing(peer: Peer): CallState = CallState(Kind.OUTGOING, peer, 0)
-        fun incoming(peer: Peer): CallState = CallState(Kind.INCOMING, peer, 0)
-        fun active(peer: Peer, startedAt: Long): CallState = CallState(Kind.ACTIVE, peer, startedAt)
+        fun outgoing(peer: Peer, video: Boolean): CallState = CallState(Kind.OUTGOING, peer, 0, video)
+        fun incoming(peer: Peer, video: Boolean): CallState = CallState(Kind.INCOMING, peer, 0, video)
+        fun active(peer: Peer, startedAt: Long, video: Boolean): CallState =
+            CallState(Kind.ACTIVE, peer, startedAt, video)
     }
 }

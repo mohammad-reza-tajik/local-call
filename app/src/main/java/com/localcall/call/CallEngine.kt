@@ -3,6 +3,7 @@ package com.localcall.call
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -24,6 +25,7 @@ import com.localcall.network.NetworkConfig
 import com.localcall.network.PeerDiscovery
 import com.localcall.network.WifiLocks
 import com.localcall.service.CallService
+import com.localcall.video.VideoLink
 import java.io.IOException
 import java.net.InetAddress
 
@@ -45,7 +47,10 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         fun onNotice(notice: Notice)
 
         /** The whole chat, sent when the UI attaches and when a chat starts or ends. */
-        fun onChatReset(messages: List<ChatMessage>, link: ChatLink, unread: Int)
+        fun onChatReset(messages: List<ChatMessage>, link: ChatLink, unread: Int, peer: Peer?)
+
+        /** Something arrived while idle: show the chat. */
+        fun onChatRequested()
 
         /** A chat message appeared or changed. */
         fun onChatMessage(message: ChatMessage, added: Boolean)
@@ -79,6 +84,14 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
     private var chatOpen = false
     private var unread = 0
     private var chatLink = ChatLink.CONNECTING
+    private var chatPeer: Peer? = null
+    private var busy = false
+    private val history = HashMap<String, List<ChatMessage>>()
+
+    /** The picture side of an active video call; set before the state is published. */
+    @Volatile
+    var videoLink: VideoLink? = null
+        private set
 
     /** Read from any thread (sending), written only on the engine thread. */
     @Volatile
@@ -116,8 +129,8 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         }
     }
 
-    fun call(peer: Peer) {
-        handler.post { startCall(peer) }
+    fun call(peer: Peer, video: Boolean) {
+        handler.post { startCall(peer, video) }
     }
 
     fun accept() {
@@ -160,6 +173,19 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         }
     }
 
+    /** Opens the chat with a peer, with or without a call. */
+    fun openChat(peer: Peer) {
+        handler.post {
+            if (!state.isIdle && !state.involves(peer)) return@post
+            if (busy && chatPeer?.id != peer.id) {
+                notice(Notice.TRANSFER_BUSY)
+                return@post
+            }
+            ensureChat(peer)
+            send(Type.CHAT, peer)
+        }
+    }
+
     fun sendText(text: String) {
         chat?.sendText(text)
     }
@@ -196,15 +222,15 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
 
     // region Call lifecycle (engine thread)
 
-    private fun startCall(peer: Peer) {
+    private fun startCall(peer: Peer, video: Boolean) {
         if (!state.isIdle) return
         if (!hasMicPermission()) {
             notice(Notice.NO_PERMISSION)
             return
         }
-        state = CallState.outgoing(peer)
+        state = CallState.outgoing(peer, video)
         publishState()
-        CallService.start(context)
+        CallService.start(context, true)
         ringDeadline = SystemClock.elapsedRealtime() + RING_TIMEOUT_MS
         handler.post(ringTick)
     }
@@ -218,7 +244,7 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
             return
         }
         send(Type.ACCEPT, peer)
-        CallService.start(context)
+        CallService.start(context, true)
         startActive(peer)
     }
 
@@ -235,7 +261,10 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
     private fun startActive(peer: Peer) {
         cancelTimers()
         ringer.stop()
+        val video = state.video
+        if (video) speaker = true
         router.enterCallMode(speaker)
+        publishAudio()
 
         val stream = VoiceStream(peer.address) { source, error -> handler.post { onVoiceFailure(source, error) } }
         stream.muted = muted
@@ -247,8 +276,13 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
             finishCall(Notice.NETWORK_ERROR)
             return
         }
-        state = CallState.active(peer, SystemClock.elapsedRealtime())
-        startChat(peer)
+        if (video) {
+            val link = VideoLink(identityRepository.get().id < peer.id, peer.address)
+            videoLink = link
+            link.start()
+        }
+        state = CallState.active(peer, SystemClock.elapsedRealtime(), video)
+        ensureChat(peer)
         publishState()
         handler.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
     }
@@ -264,10 +298,10 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         }
         muted = false
         speaker = false
-        chatOpen = false
-        stopChat()
+        videoLink?.close()
+        videoLink = null
         state = CallState.idle()
-        CallService.stop(context)
+        if (busy) CallService.start(context, false) else CallService.stop(context)
         publishState()
         publishAudio()
         if (notice != null) notice(notice)
@@ -297,6 +331,14 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
                     publishUnread()
                 }
                 publishChatMessage(message, added)
+                if (added && !message.outgoing && !chatOpen && state.isIdle) {
+                    mainHandler.post { uiListener?.onChatRequested() }
+                }
+                val path = message.filePath
+                if (!message.outgoing && path != null) {
+                    MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
+                }
+                updateBusy()
             }
         }
 
@@ -309,18 +351,34 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         }
     }
 
+    private fun ensureChat(peer: Peer) {
+        val old = chatPeer
+        if (chat != null && old?.id == peer.id && old.address == peer.address) publishChatReset() else startChat(peer)
+    }
+
+    /** A running transfer keeps the network and a foreground service alive in the background. */
+    private fun updateBusy() {
+        val now = chat?.snapshot()?.any { it.isActive && it.kind == ChatMessage.Kind.FILE } == true
+        if (now == busy) return
+        busy = now
+        if (state.isIdle) {
+            if (now) CallService.start(context, false) else CallService.stop(context)
+        }
+        syncNetwork()
+    }
+
     private fun startChat(peer: Peer) {
         stopChat()
         val dir = ReceivedFiles.dir(context)
-        FileStore.clear(dir) // Files from the previous call.
         dir.mkdirs()
         val events = ChatEvents()
         val session = ChatSession(
             identityRepository.get().id, peer.id, peer.address, dir, context.cacheDir,
-            NetworkConfig.CHAT_PORT, events,
+            NetworkConfig.CHAT_PORT, events, history[peer.id] ?: emptyList(),
         )
         events.session = session
         chat = session
+        chatPeer = peer
         unread = 0
         chatLink = ChatLink.CONNECTING
         session.start()
@@ -331,9 +389,16 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         val session = chat ?: return
         chat = null
         session.close()
+        chatPeer?.let { peer ->
+            history[peer.id] = session.snapshot().map {
+                if (it.isActive) it.withStatus(ChatMessage.Status.FAILED) else it
+            }
+        }
+        chatPeer = null
         unread = 0
         chatLink = ChatLink.CONNECTING
         publishChatReset()
+        updateBusy()
     }
 
     // endregion
@@ -347,7 +412,13 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         val sender = Peer(message.senderId, message.senderName, from, SystemClock.elapsedRealtime())
         when (message.type) {
             Type.HELLO -> if (discovery.handle(message, from)) publishPeers()
-            Type.CALL -> onCallRequest(sender)
+            Type.CALL -> onCallRequest(sender, false)
+            Type.VCALL -> onCallRequest(sender, true)
+            Type.CHAT -> if ((state.isIdle || state.involves(sender)) && !busy &&
+                (!chatOpen || chatPeer?.id == sender.id)
+            ) {
+                ensureChat(sender)
+            }
             Type.ACCEPT -> if (state.kind == CallState.Kind.OUTGOING && state.involves(sender)) startActive(sender)
             Type.REJECT -> if (state.kind == CallState.Kind.OUTGOING && state.involves(sender)) {
                 finishCall(Notice.REJECTED)
@@ -358,15 +429,16 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         }
     }
 
-    private fun onCallRequest(sender: Peer) {
+    private fun onCallRequest(sender: Peer, video: Boolean) {
         if (state.isIdle) {
-            state = CallState.incoming(sender)
+            state = CallState.incoming(sender, video)
             publishState()
             ringer.start()
             handler.postDelayed(incomingTimeout, INCOMING_TIMEOUT_MS)
         } else if (state.kind == CallState.Kind.OUTGOING && state.involves(sender)) {
             // Both sides dialed each other at once: just connect.
             send(Type.ACCEPT, sender)
+            state = CallState.outgoing(sender, state.video && video)
             startActive(sender)
         } else if (state.kind == CallState.Kind.ACTIVE && state.involves(sender)) {
             // Our ACCEPT was lost and the caller is still ringing: confirm again.
@@ -385,6 +457,7 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         override fun run() {
             discovery.announce()
             if (discovery.prune()) publishPeers()
+            if (chatOpen && chatLink != ChatLink.CONNECTED) chatPeer?.let { send(Type.CHAT, it) }
             handler.postDelayed(this, DISCOVERY_INTERVAL_MS)
         }
     }
@@ -399,7 +472,7 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
                 finishCall(Notice.NO_ANSWER)
                 return
             }
-            send(Type.CALL, peer)
+            send(if (state.video) Type.VCALL else Type.CALL, peer)
             handler.postDelayed(this, CALL_RETRY_MS)
         }
     }
@@ -432,7 +505,7 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
     // region Networking (engine thread)
 
     private fun syncNetwork() {
-        if (appVisible || !state.isIdle) startNetwork() else stopNetwork()
+        if (appVisible || !state.isIdle || busy) startNetwork() else stopNetwork()
     }
 
     private fun startNetwork() {
@@ -491,7 +564,8 @@ class CallEngine(context: Context, private val identityRepository: IdentityRepos
         val messages = chat?.snapshot() ?: emptyList()
         val link = chatLink
         val count = unread
-        mainHandler.post { uiListener?.onChatReset(messages, link, count) }
+        val peer = chatPeer
+        mainHandler.post { uiListener?.onChatReset(messages, link, count, peer) }
     }
 
     private fun publishChatMessage(message: ChatMessage, added: Boolean) {

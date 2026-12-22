@@ -10,4 +10,5 @@ enum class Notice {
     MIC_ERROR,
     NO_PERMISSION,
     NETWORK_ERROR,
+    TRANSFER_BUSY,
 }

@@ -10,7 +10,9 @@ import com.localcall.R
 import com.localcall.call.Peer
 
 /** Rows of the nearby-people list. Each row has its own call button. */
-internal class PeerAdapter(context: Context, private val onCall: OnCallListener) : BaseAdapter() {
+internal class PeerAdapter(context: Context, private val onCall: OnCallListener,
+    private val onChat: OnCallListener,
+) : BaseAdapter() {
 
     fun interface OnCallListener {
         fun onCall(peer: Peer)
@@ -46,6 +48,7 @@ internal class PeerAdapter(context: Context, private val onCall: OnCallListener)
         holder.avatar.setName(peer.name)
         holder.name.text = peer.name
         holder.host.text = peer.host
+        row.setOnClickListener { onChat.onCall(peer) }
         holder.call.setOnClickListener { onCall.onCall(peer) }
         return row
     }
